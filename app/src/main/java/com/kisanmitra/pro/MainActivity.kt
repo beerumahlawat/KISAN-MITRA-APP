@@ -3,6 +3,7 @@ package com.kisanmitra.pro
 import android.Manifest
 import android.content.*
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.telephony.SmsManager
 import android.widget.*
@@ -86,7 +87,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        registerReceiver(smsUpdateReceiver, IntentFilter("KISAN_MITRA_SMS_UPDATE"), RECEIVER_EXPORTED)
+        val filter = IntentFilter("KISAN_MITRA_SMS_UPDATE")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(smsUpdateReceiver, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(smsUpdateReceiver, filter)
+        }
     }
 
     private fun sendCommand(cmd: String) {
@@ -113,7 +119,12 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             try {
-                val smsManager = this.getSystemService(SmsManager::class.java)
+                val smsManager: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    this.getSystemService(SmsManager::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    SmsManager.getDefault()
+                }
                 smsManager.sendTextMessage(targetNumber, null, cmd, null, null)
                 tvLastSmsLog.text = ">> SMS SENT TO $targetNumber:\n$cmd\n\nWaiting for reply..."
                 Toast.makeText(this, "SMS Sent: $cmd", Toast.LENGTH_SHORT).show()
