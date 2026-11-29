@@ -11,17 +11,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Find Project Directory
+        id: find-dir
+        run: |
+          PKG_PATH=$(find . -maxdepth 3 -name "package.json" -not -path "*/node_modules/*" | head -n 1)
+          if [ -z "$PKG_PATH" ]; then
+            echo "ERROR: Repository mein package.json nahi mili!"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$PKG_PATH")
+          echo "dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
+          echo "Project found in: $PROJECT_DIR"
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
       - name: Install Dependencies & Build Vite
+        working-directory: ${{ steps.find-dir.outputs.dir }}
         run: |
           npm install
           npm run build
 
       - name: Sync Capacitor Android
+        working-directory: ${{ steps.find-dir.outputs.dir }}
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
@@ -42,7 +56,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Debug APK
-        working-directory: android
+        working-directory: ${{ steps.find-dir.outputs.dir }}/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
@@ -51,4 +65,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: KisanMitra-Pro-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.find-dir.outputs.dir }}/android/app/build/outputs/apk/debug/app-debug.apk
